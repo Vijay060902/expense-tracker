@@ -9,6 +9,15 @@ const db = new sqlite3.Database("./expense-tracker.db", (err) => {
 });
 
 db.serialize(() => {
+
+  db.run(`
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    password TEXT NOT NULL
+  )
+`);
   // Categories Table
   db.run(`
     CREATE TABLE IF NOT EXISTS categories (
@@ -19,17 +28,20 @@ db.serialize(() => {
   `);
 
   // Transactions Table
-  db.run(`
-    CREATE TABLE IF NOT EXISTS transactions (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      amount REAL NOT NULL,
-      categoryId INTEGER NOT NULL,
-      notes TEXT,
-      transactionDate TEXT NOT NULL,
-      FOREIGN KEY(categoryId)
-      REFERENCES categories(id)
-    )
-  `);
+db.run(`
+  CREATE TABLE IF NOT EXISTS transactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    userId INTEGER NOT NULL,
+    amount REAL NOT NULL,
+    categoryId INTEGER NOT NULL,
+    notes TEXT,
+    transactionDate TEXT NOT NULL,
+    FOREIGN KEY(categoryId)
+    REFERENCES categories(id),
+    FOREIGN KEY(userId)
+    REFERENCES users(id)
+  )
+`);
 
   // Seed Categories
   db.get(

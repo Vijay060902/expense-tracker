@@ -8,17 +8,21 @@ GET ALL CATEGORIES
 ==================================
 */
 router.get("/categories", (req, res) => {
+
   db.all(
     "SELECT * FROM categories ORDER BY name",
     [],
     (err, rows) => {
-      if (err) {
+
+      if(err){
         return res.status(500).json(err);
       }
 
       res.json(rows);
+
     }
   );
+
 });
 
 /*
@@ -28,30 +32,33 @@ ADD TRANSACTION
 */
 router.post("/transactions", (req, res) => {
   const {
-    amount,
-    categoryId,
-    notes,
-    transactionDate
-  } = req.body;
+ userId,
+ amount,
+ categoryId,
+ notes,
+ transactionDate
+} = req.body;
 
   db.run(
     `
     INSERT INTO transactions
-    (
-      amount,
-      categoryId,
-      notes,
-      transactionDate
-    )
+(
+ userId,
+ amount,
+ categoryId,
+ notes,
+ transactionDate
+)
     VALUES
-    (?,?,?,?)
+    (?,?,?,?,?)
     `,
     [
-      amount,
-      categoryId,
-      notes,
-      transactionDate
-    ],
+ userId,
+ amount,
+ categoryId,
+ notes,
+ transactionDate
+],
     function (err) {
       if (err) {
         return res.status(500).json(err);
@@ -70,7 +77,10 @@ router.post("/transactions", (req, res) => {
 GET ALL TRANSACTIONS
 ==================================
 */
-router.get("/transactions", (req, res) => {
+router.get("/transactions/:userId", (req, res) => {
+
+  const userId = req.params.userId;
+
   db.all(
     `
     SELECT
@@ -83,9 +93,11 @@ router.get("/transactions", (req, res) => {
     FROM transactions t
     INNER JOIN categories c
       ON t.categoryId = c.id
-    ORDER BY t.transactionDate DESC
+    WHERE t.userId = ?
+
+ORDER BY t.transactionDate DESC
     `,
-    [],
+    [userId],
     (err, rows) => {
       if (err) {
         return res.status(500).json(err);
@@ -122,7 +134,8 @@ router.delete("/transactions/:id", (req, res) => {
 DASHBOARD SUMMARY
 ==================================
 */
-router.get("/dashboard", (req, res) => {
+router.get("/dashboard/:userId", (req, res) => {
+  const userId = req.params.userId;
   db.all(
     `
     SELECT
@@ -131,9 +144,11 @@ router.get("/dashboard", (req, res) => {
     FROM transactions t
     INNER JOIN categories c
       ON t.categoryId = c.id
-    GROUP BY c.type
+    WHERE t.userId = ?
+
+GROUP BY c.type
     `,
-    [],
+    [userId],
     (err, rows) => {
       if (err) {
         return res.status(500).json(err);
@@ -160,5 +175,80 @@ router.get("/dashboard", (req, res) => {
     }
   );
 });
+/*
+==================================
+REGISTER
+==================================
+*/
+router.post("/register", (req, res) => {
 
+  const { name, email, password } = req.body;
+
+  db.run(
+    `
+    INSERT INTO users
+    (
+      name,
+      email,
+      password
+    )
+    VALUES
+    (?,?,?)
+    `,
+    [name, email, password],
+    function(err){
+
+      if(err){
+        return res.status(500).json(err);
+      }
+
+      res.json({
+        success:true
+      });
+
+    }
+  );
+
+});
+
+/*
+==================================
+LOGIN
+==================================
+*/
+router.post("/login", (req, res) => {
+
+  const { email, password } = req.body;
+
+  db.get(
+    `
+    SELECT *
+    FROM users
+    WHERE email = ?
+    AND password = ?
+    `,
+    [email,password],
+    (err,row)=>{
+
+      if(err){
+        return res.status(500).json(err);
+      }
+
+      if(!row){
+        return res.status(401).json({
+          success:false,
+          message:"Invalid Credentials"
+        });
+      }
+
+      res.json({
+        success:true,
+        userId:row.id,
+        name:row.name
+      });
+
+    }
+  );
+
+});
 module.exports = router;

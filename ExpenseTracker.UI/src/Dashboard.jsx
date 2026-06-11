@@ -8,6 +8,11 @@ import {
 } from "./api";
 
 function Dashboard() {
+  const userId = localStorage.getItem("userId");
+  const userName = localStorage.getItem("userName");
+
+  const [showMenu, setShowMenu] = useState(false);
+
   const [summary, setSummary] = useState({
     totalIncome: 0,
     totalExpense: 0,
@@ -24,15 +29,40 @@ function Dashboard() {
     transactionDate: "",
   });
 
-  const loadData = async () => {
-    const dashboardData = await getDashboard();
-    const transactionData = await getTransactions();
-    const categoryData = await getCategories();
+const loadData = async () => {
+  try {
+
+    const categoryData =
+      await getCategories();
+
+    setCategories(categoryData);
+
+  } catch(error){
+    console.error("Category Error", error);
+  }
+
+  try {
+
+    const dashboardData =
+      await getDashboard(userId);
 
     setSummary(dashboardData);
+
+  } catch(error){
+    console.error("Dashboard Error", error);
+  }
+
+  try {
+
+    const transactionData =
+      await getTransactions(userId);
+
     setTransactions(transactionData);
-    setCategories(categoryData);
-  };
+
+  } catch(error){
+    console.error("Transaction Error", error);
+  }
+};
 
   useEffect(() => {
     loadData();
@@ -41,47 +71,124 @@ function Dashboard() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    await addTransaction(form);
+    if (
+      !form.amount ||
+      !form.categoryId ||
+      !form.transactionDate
+    ) {
+      alert("Please fill all required fields");
+      return;
+    }
 
-    setForm({
-      amount: "",
-      categoryId: "",
-      notes: "",
-      transactionDate: "",
-    });
+    try {
+      await addTransaction({
+        ...form,
+        userId,
+      });
 
-    loadData();
+      setForm({
+        amount: "",
+        categoryId: "",
+        notes: "",
+        transactionDate: "",
+      });
+
+      loadData();
+    } catch (error) {
+      console.error(error);
+    }
   };
 
   const handleDelete = async (id) => {
-    await deleteTransaction(id);
-    loadData();
+    try {
+      await deleteTransaction(id);
+      loadData();
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("userId");
+    localStorage.removeItem("userName");
+
+    window.location.reload();
   };
 
   return (
     <div className="container">
-      <h1 className="title">Expense Tracker</h1>
+      {/* HEADER */}
+
+      <div className="header">
+        <h1 className="title">
+          Expense Tracker
+        </h1>
+
+        <div className="user-section">
+          <button
+            className="user-btn"
+            onClick={() =>
+              setShowMenu(!showMenu)
+            }
+          >
+            👤 {userName}
+          </button>
+
+          {showMenu && (
+            <div className="dropdown">
+              <div className="dropdown-user">
+                {userName}
+              </div>
+
+              <button
+                className="logout-btn"
+                onClick={handleLogout}
+              >
+                Logout
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* SUMMARY CARDS */}
 
       <div className="cards">
         <div className="card">
           <h3>Total Income</h3>
+
           <p className="income">
-            ₹{summary.totalIncome?.toLocaleString()}
+            ₹
+            {Number(
+              summary.totalIncome || 0
+            ).toLocaleString()}
           </p>
         </div>
 
         <div className="card">
           <h3>Total Expense</h3>
+
           <p className="expense">
-            ₹{summary.totalExpense?.toLocaleString()}
+            ₹
+            {Number(
+              summary.totalExpense || 0
+            ).toLocaleString()}
           </p>
         </div>
 
         <div className="card">
           <h3>Savings</h3>
-          <p>₹{summary.savings?.toLocaleString()}</p>
+
+          <p>
+            ₹
+            {Number(
+              summary.savings || 0
+            ).toLocaleString()}
+          </p>
         </div>
       </div>
+
+      {/* ADD TRANSACTION */}
 
       <div className="form-card">
         <h2>Add Transaction</h2>
@@ -100,10 +207,15 @@ function Dashboard() {
                   })
                 }
               >
-                <option value="">Select Category</option>
+                <option value="">
+                  Select Category
+                </option>
 
                 {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
+                  <option
+                    key={cat.id}
+                    value={cat.id}
+                  >
                     {cat.name} ({cat.type})
                   </option>
                 ))}
@@ -115,6 +227,7 @@ function Dashboard() {
 
               <input
                 type="number"
+                placeholder="Enter Amount"
                 value={form.amount}
                 onChange={(e) =>
                   setForm({
@@ -134,7 +247,8 @@ function Dashboard() {
                 onChange={(e) =>
                   setForm({
                     ...form,
-                    transactionDate: e.target.value,
+                    transactionDate:
+                      e.target.value,
                   })
                 }
               />
@@ -144,6 +258,8 @@ function Dashboard() {
               <label>Notes</label>
 
               <input
+                type="text"
+                placeholder="Description"
                 value={form.notes}
                 onChange={(e) =>
                   setForm({
@@ -161,6 +277,8 @@ function Dashboard() {
         </form>
       </div>
 
+      {/* TRANSACTION TABLE */}
+
       <div className="table-card">
         <h2>Transactions</h2>
 
@@ -177,36 +295,54 @@ function Dashboard() {
           </thead>
 
           <tbody>
-            {transactions.map((item) => (
-              <tr key={item.id}>
-                <td>{item.transactionDate}</td>
-                <td>{item.category}</td>
-                <td>{item.type}</td>
+            {transactions.length > 0 ? (
+              transactions.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    {item.transactionDate}
+                  </td>
 
-                <td
-                  className={
-                    item.type === "Income"
-                      ? "income"
-                      : "expense"
-                  }
-                >
-                  ₹{item.amount}
-                </td>
+                  <td>{item.category}</td>
 
-                <td>{item.notes}</td>
+                  <td>{item.type}</td>
 
-                <td>
-                  <button
-                    className="delete-btn"
-                    onClick={() =>
-                      handleDelete(item.id)
+                  <td
+                    className={
+                      item.type === "Income"
+                        ? "income"
+                        : "expense"
                     }
                   >
-                    Delete
-                  </button>
+                    ₹{item.amount}
+                  </td>
+
+                  <td>{item.notes}</td>
+
+                  <td>
+                    <button
+                      className="delete-btn"
+                      onClick={() =>
+                        handleDelete(item.id)
+                      }
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td
+                  colSpan="6"
+                  style={{
+                    textAlign: "center",
+                    padding: "20px",
+                  }}
+                >
+                  No Transactions Found
                 </td>
               </tr>
-            ))}
+            )}
           </tbody>
         </table>
       </div>
